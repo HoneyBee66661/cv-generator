@@ -217,6 +217,10 @@
     .step-item { min-width: 46px; }
     .step-item .s-label { font-size: 10px; }
   }
+  .ai-lang { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font-size: 12px; color: var(--muted); }
+  .ai-lang .sg { display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+  .ai-lang .sg button { border: 0; background: transparent; color: var(--muted); font-weight: 700; font-size: 11px; padding: 2px 12px; cursor: pointer; }
+  .ai-lang .sg button.on { background: var(--accent); color: #fff; }
 </style>
 </head>
 <body>
@@ -296,6 +300,11 @@
         <p class="hint">Ringkasan singkat 3–5 kalimat: posisi, tahun pengalaman, keahlian utama, pencapaian kunci. Satu paragraf.</p>
         <div class="ai-card">
           <div class="ai-title">✨ Enhance Profil dengan AI <span class="ai-badge">gratis · Gemini</span></div>
+          <div class="ai-lang">Bahasa hasil:
+            <span class="sg" id="ai-lang-switch" title="Bahasa hasil generate">
+              <button type="button" data-l="id" class="on">ID</button><button type="button" data-l="en">EN</button>
+            </span>
+          </div>
           <p class="hint" style="margin-bottom:10px">Gak usah nulis panjang — kasih kata kunci aja, AI yang ngerangkai jadi paragraf profesional.</p>
           <div class="field" style="margin-bottom:10px">
             <textarea id="f-kw" rows="3" placeholder="cth: HR, 10 tahun pengalaman, UU Ketenagakerjaan, BPJS, rekrutmen massal, change management, retensi karyawan"></textarea>
@@ -696,6 +705,7 @@ function back() { goTo(step - 1); }
 
 /* ================= Final auto-check: text-case + grammar (runs at the last step) ================= */
 let AUTO_GRAM = localStorage.getItem("cvgen_autog") !== "0";
+let AI_LANG = localStorage.getItem("cvgen_ailang") === "en" ? "en" : "id";
 let finalSig = "";    // content signature of the last grammar pass
 let finalRan = false; // a grammar pass already completed for the current content
 
@@ -866,6 +876,15 @@ function bindStatic() {
   });
   $("f-lang").addEventListener("change", () => { data.lang = $("f-lang").value; save(); renderCV(); });
 
+  document.querySelectorAll("#ai-lang-switch button").forEach(b =>
+    b.classList.toggle("on", b.dataset.l === AI_LANG));
+  document.querySelectorAll("#ai-lang-switch button").forEach(b =>
+    b.addEventListener("click", () => {
+      AI_LANG = b.dataset.l === "en" ? "en" : "id";
+      localStorage.setItem("cvgen_ailang", AI_LANG);
+      document.querySelectorAll("#ai-lang-switch button").forEach(x => x.classList.toggle("on", x.dataset.l === AI_LANG));
+    }));
+
   $("btn-ai").addEventListener("click", async () => {
     const kw = $("f-kw").value.trim();
     const st = $("ai-status");
@@ -878,7 +897,7 @@ function bindStatic() {
       const r = await fetch("/api/enhance", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ keywords: kw, lang: data.lang, name: data.name })
+        body: JSON.stringify({ keywords: kw, lang: AI_LANG, name: data.name })
       });
       const d = await r.json();
       if (!r.ok) throw new Error(d.error || ("HTTP " + r.status));

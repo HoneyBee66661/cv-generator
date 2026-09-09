@@ -1,0 +1,1045 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CV Generator — Wizard</title>
+<style>
+  :root {
+    --ink: #1a1d21;
+    --muted: #5b6470;
+    --line: #dde2e8;
+    --bg: #f2f4f7;
+    --surface: #ffffff;
+    --accent: #1c5aee;
+    --accent-dark: #1446bd;
+    --accent-soft: #eaf0fe;
+    --danger: #c0392b;
+    --ok: #1e8e3e;
+    --radius: 10px;
+    --shadow: 0 1px 2px rgba(16,24,40,.06), 0 8px 24px rgba(16,24,40,.08);
+    --font: "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    font-family: var(--font);
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.45;
+  }
+
+  /* ---------- App shell ---------- */
+  .shell { display: grid; grid-template-columns: minmax(0, 680px) minmax(0, 1fr); gap: 24px; padding: 20px 24px 60px; max-width: 1280px; margin: 0 auto; align-items: start; }
+
+  /* ---------- Header ---------- */
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    background: var(--surface); border-bottom: 1px solid var(--line); padding: 12px 24px;
+    position: sticky; top: 0; z-index: 20;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 15px; }
+  .brand .logo {
+    width: 30px; height: 30px; border-radius: 8px; background: var(--accent); color: #fff;
+    display: grid; place-items: center; font-size: 15px; font-weight: 800;
+  }
+  .top-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .btn {
+    font: inherit; font-size: 13px; font-weight: 600; border: 1px solid var(--line); border-radius: 8px;
+    padding: 8px 14px; background: var(--surface); color: var(--ink); cursor: pointer;
+    display: inline-flex; align-items: center; gap: 6px; transition: background .12s, border-color .12s, transform .05s;
+    min-height: 36px;
+  }
+  .btn:hover { border-color: #b9c2cd; background: #f7f9fb; }
+  .btn:active { transform: translateY(1px); }
+  .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn.primary:hover { background: var(--accent-dark); border-color: var(--accent-dark); }
+  .btn.ghost-danger:hover { border-color: var(--danger); color: var(--danger); background: #fdf3f2; }
+  .btn.small { padding: 5px 9px; font-size: 12px; min-height: 28px; }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+
+  /* ---------- Stepper ---------- */
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
+  .wizard { padding: 20px 20px 16px; }
+  .stepper { display: flex; align-items: flex-start; gap: 0; margin-bottom: 20px; overflow-x: auto; padding-bottom: 4px; }
+  .step-item { display: flex; flex-direction: column; align-items: center; flex: 1 1 0; min-width: 72px; position: relative; }
+  .step-item::before {
+    content: ""; position: absolute; top: 14px; left: calc(-50% + 17px); right: calc(50% + 17px);
+    height: 2px; background: #e0e4ea; z-index: 0;
+  }
+  .step-item:first-child::before { display: none; }
+  .step-item.done::before, .step-item.active::before { background: var(--accent); }
+  .step-item .bubble {
+    width: 30px; height: 30px; border-radius: 50%; flex: 0 0 auto;
+    display: grid; place-items: center; font-size: 13px; font-weight: 700;
+    background: #e8ebf0; color: var(--muted); border: 2px solid transparent; position: relative; z-index: 1;
+  }
+  .step-item.active .bubble { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+  .step-item.done .bubble { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .step-item .s-label { font-size: 11px; color: var(--muted); margin-top: 6px; text-align: center; line-height: 1.2; }
+  .step-item.active .s-label { color: var(--accent); font-weight: 700; }
+  .step-item.done .s-label { color: var(--ink); }
+  .step-item .connector { display: none; }
+
+  /* ---------- Form ---------- */
+  .panel { display: none; animation: fadein .18s ease; }
+  .panel.active { display: block; }
+  @keyframes fadein { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .panel { animation: none; } }
+
+  .panel h2 { font-size: 17px; margin-bottom: 4px; }
+  .panel .hint { color: var(--muted); font-size: 13px; margin-bottom: 16px; }
+  .field { margin-bottom: 14px; }
+  .field label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 5px; }
+  .field label .req { color: var(--danger); }
+  .field .sub { font-size: 12px; color: var(--muted); font-weight: 400; margin-left: 4px; }
+  input[type=text], input[type=email], input[type=tel], input[type=url], select, textarea {
+    font: inherit; font-size: 14px; width: 100%; padding: 9px 11px; border: 1px solid var(--line);
+    border-radius: 8px; background: #fff; color: var(--ink); transition: border-color .12s, box-shadow .12s;
+  }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  textarea { resize: vertical; min-height: 90px; line-height: 1.5; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+  .err { color: var(--danger); font-size: 12px; margin-top: 4px; display: none; }
+  .err.show { display: block; }
+  /* AI Enhance card */
+  .ai-card { border: 1.5px dashed var(--accent); background: var(--accent-soft); border-radius: 10px; padding: 14px; margin-bottom: 16px; }
+  .ai-title { font-weight: 700; font-size: 13.5px; margin-bottom: 4px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .ai-badge { font-size: 10.5px; background: #fff; border: 1px solid var(--line); border-radius: 999px; padding: 2px 9px; color: var(--muted); font-weight: 600; }
+  .ai-status { font-size: 12.5px; margin-left: 8px; }
+  .ai-status.ok { color: var(--ok); }
+  .ai-status.err { color: var(--danger); }
+  .ai-status.load { color: var(--accent); }
+  /* toast + grammar toggle */
+  .toast {
+    position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%) translateY(10px);
+    background: #1a1d21; color: #fff; padding: 10px 18px; border-radius: 999px; font-size: 13px;
+    box-shadow: 0 6px 24px rgba(0,0,0,.28); opacity: 0; pointer-events: none; transition: opacity .18s, transform .18s;
+    z-index: 99; max-width: 92vw; text-align: center;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .toast.ok { background: var(--ok); }
+  .toast.err { background: var(--danger); }
+  .tgl { font-size: 12.5px; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; color: var(--muted); font-weight: 600; user-select: none; }
+  .tgl input { accent-color: var(--accent); width: 15px; height: 15px; cursor: pointer; }
+  input[type=checkbox] { accent-color: var(--accent); }
+
+  /* photo */
+  .photo-upload { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+  .photo-preview {
+    width: 96px; height: 112px; border-radius: 8px; border: 1px dashed #b9c2cd; background: #f7f9fb;
+    display: grid; place-items: center; overflow: hidden; color: var(--muted); font-size: 12px;
+  }
+  .photo-preview img { width: 100%; height: 100%; object-fit: cover; }
+  .photo-actions { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+
+  /* list editor */
+  .list-editor { display: flex; flex-direction: column; gap: 12px; }
+  .entry {
+    border: 1px solid var(--line); border-radius: 10px; padding: 14px; background: #fbfcfe;
+    position: relative;
+  }
+  .entry-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; gap: 8px; }
+  .entry-title { font-size: 13px; font-weight: 700; color: var(--accent-dark); }
+  .entry-tools { display: flex; gap: 6px; }
+  .entry .btn.small { border: 1px solid var(--line); background: #fff; }
+
+  /* ---------- Nav ---------- */
+  .nav-bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
+  .nav-right { display: flex; gap: 10px; }
+  .step-count { font-size: 12px; color: var(--muted); }
+
+  /* ---------- Preview pane ---------- */
+  .preview-wrap { position: sticky; top: 76px; }
+  .preview-card { padding: 16px 16px 20px; }
+  .preview-card .pc-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  .pc-head h3 { font-size: 14px; }
+  .pc-head .badge { font-size: 11px; color: var(--ok); background: #e8f6ec; border-radius: 999px; padding: 3px 9px; font-weight: 600; }
+  .cv-scroll { max-height: calc(100vh - 190px); overflow: auto; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+
+  /* ---------- CV (A4 output) ---------- */
+  #cv { width: 210mm; min-height: 297mm; margin: 0 auto; background: #fff; color: #1a1a1a; padding: 14mm 16mm; font-family: Roboto, "Segoe UI", "Helvetica Neue", Arial, sans-serif; }
+  #cv .cv-header { display: flex; gap: 6mm; align-items: flex-start; margin-bottom: 5mm; }
+  #cv .cv-photo { width: 26mm; height: 32mm; object-fit: cover; border: 1px solid #d0d0d0; flex: 0 0 auto; }
+  #cv .cv-photo.placeholder { display: grid; place-items: center; background: #f0f0f0; color: #999; font-size: 9pt; text-align: center; padding: 4px; }
+  #cv .cv-id { flex: 1; }
+  #cv .cv-name { font-size: 21pt; font-weight: 700; letter-spacing: .5px; margin-bottom: 2mm; color: #1a1a1a; }
+  #cv .cv-contact { font-size: 10pt; color: #333; line-height: 1.55; }
+  #cv .cv-contact b { font-weight: 600; }
+  #cv .cv-section { margin-top: 5mm; }
+  #cv .cv-section h4 { font-size: 11pt; font-weight: 700; text-transform: uppercase; letter-spacing: 1.2px; border-bottom: 1.2px solid #1a1a1a; padding-bottom: 1mm; margin-bottom: 2.6mm; color: #1a1a1a; }
+  #cv .cv-summary { font-size: 10.5pt; text-align: justify; line-height: 1.5; color: #222; }
+  #cv .exp { margin-bottom: 3.6mm; }
+  #cv .exp-company { font-size: 11pt; font-weight: 700; color: #1a1a1a; }
+  #cv .exp-industry { font-size: 9.5pt; font-style: italic; color: #555; margin-bottom: .8mm; }
+  #cv .exp-role { display: flex; justify-content: space-between; align-items: baseline; gap: 4mm; font-size: 10.5pt; margin-bottom: 1mm; }
+  #cv .exp-role .pos { font-weight: 600; }
+  #cv .exp-role .dates { color: #333; white-space: nowrap; }
+  #cv .exp ul { list-style: none; padding-left: 0; }
+  #cv .exp li { font-size: 10pt; line-height: 1.45; color: #222; padding-left: 5mm; text-indent: -4.4mm; margin-bottom: .8mm; text-align: justify; }
+  #cv .exp li::before { content: "•"; margin-right: 2.6mm; }
+  #cv .edu-line, #cv .cert-line { display: flex; justify-content: space-between; gap: 4mm; align-items: baseline; font-size: 10.5pt; margin-bottom: 1.4mm; }
+  #cv .edu-line .where { font-weight: 600; }
+  #cv .edu-line .detail { color: #333; }
+  #cv .cert-line .where { font-weight: 600; }
+  #cv .cert-line .detail { color: #333; white-space: nowrap; }
+  #cv .skills { columns: 2; column-gap: 8mm; font-size: 10.5pt; }
+  #cv .skills li { margin-bottom: 1.2mm; break-inside: avoid; }
+  #cv .skills .lvl { color: #555; }
+
+  /* ---------- Print ---------- */
+  @media print {
+    body { background: #fff; }
+    .topbar, .shell > .app-col, .app { display: none !important; }
+    .shell { display: block; padding: 0; max-width: none; }
+    .preview-wrap { position: static; }
+    .preview-card { box-shadow: none; border: none; padding: 0; }
+    .cv-scroll { max-height: none; overflow: visible; border: none; }
+    #cv { box-shadow: none; border: 0; margin: 0; width: auto; min-height: 0; padding: 0; }
+    @page { size: A4; margin: 12mm 14mm; }
+    .pc-head { display: none; }
+  }
+
+  /* ---------- Responsive ---------- */
+  @media (max-width: 960px) {
+    .shell { grid-template-columns: 1fr; padding: 16px 12px 48px; }
+    .preview-wrap { position: static; }
+    .cv-scroll { max-height: none; overflow: visible; }
+    #cv { width: 100%; min-height: 0; padding: 10mm 8mm; }
+    .row2, .row3 { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 480px) {
+    .brand { font-size: 13px; }
+    .top-actions .btn span.lbl { display: none; }
+    .stepper { gap: 2px; }
+    .step-item { min-width: 46px; }
+    .step-item .s-label { font-size: 10px; }
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand"><span class="logo">CV</span> CV Generator</div>
+  <div class="top-actions">
+    <label class="tgl" title="Perbaiki kapital & grammar otomatis tiap pindah langkah (AI gratis)"><input type="checkbox" id="f-autogram" checked> ✨ Auto-cek</label>
+    <button class="btn" id="btn-sample" title="Isi form dengan contoh CV">Muat Contoh</button>
+    <button class="btn" id="btn-export" title="Simpan data ke file JSON">Simpan Data</button>
+    <button class="btn" id="btn-import" title="Muat data dari file JSON">Muat Data</button>
+    <button class="btn ghost-danger" id="btn-reset" title="Kosongkan semua">Reset</button>
+    <input type="file" id="import-file" accept="application/json" hidden>
+  </div>
+</header>
+
+<div class="shell">
+  <!-- ============ LEFT: WIZARD ============ -->
+  <div class="app-col">
+    <div class="card wizard">
+      <nav class="stepper" id="stepper" aria-label="Langkah"></nav>
+
+      <!-- STEP 1: DATA DIRI -->
+      <section class="panel" data-step="0">
+        <h2>Data Diri</h2>
+        <p class="hint">Informasi utama yang tampil di bagian atas CV.</p>
+        <div class="field">
+          <label>Foto (opsional)</label>
+          <div class="photo-upload">
+            <div class="photo-preview" id="photo-preview"><span>Belum ada foto</span></div>
+            <div class="photo-actions">
+              <button class="btn small" id="btn-photo">Pilih Foto</button>
+              <button class="btn small ghost-danger" id="btn-photo-del">Hapus Foto</button>
+              <span class="sub" style="font-size:11px">Otomatis diperkecil. Rekomendasi: pas foto 3x4.</span>
+            </div>
+            <input type="file" id="photo-file" accept="image/*" hidden>
+          </div>
+        </div>
+        <div class="field">
+          <label>Nama Lengkap <span class="req">*</span></label>
+          <input type="text" id="f-name" placeholder="cth: Kelas Karirku" autocomplete="name">
+          <div class="err" id="err-name">Nama wajib diisi.</div>
+        </div>
+        <div class="row2">
+          <div class="field">
+            <label>Alamat</label>
+            <input type="text" id="f-address" placeholder="cth: Jakarta">
+          </div>
+          <div class="field">
+            <label>Phone / HP <span class="req">*</span></label>
+            <input type="tel" id="f-phone" placeholder="cth: 081314763621">
+            <div class="err" id="err-phone">Nomor HP wajib diisi.</div>
+          </div>
+        </div>
+        <div class="row2">
+          <div class="field">
+            <label>Email</label>
+            <input type="email" id="f-email" placeholder="cth: nama@email.com">
+          </div>
+          <div class="field">
+            <label>LinkedIn / Website <span class="sub">(opsional)</span></label>
+            <input type="url" id="f-web" placeholder="cth: linkedin.com/in/nama">
+          </div>
+        </div>
+        <div class="field">
+          <label>Bahasa Judul Section</label>
+          <select id="f-lang">
+            <option value="en">English (PROFIL / WORKING EXPERIENCE / …)</option>
+            <option value="id">Indonesia (PROFIL / PENGALAMAN KERJA / …)</option>
+          </select>
+        </div>
+      </section>
+
+      <!-- STEP 2: PROFIL -->
+      <section class="panel" data-step="1">
+        <h2>Profil / Ringkasan</h2>
+        <p class="hint">Ringkasan singkat 3–5 kalimat: posisi, tahun pengalaman, keahlian utama, pencapaian kunci. Satu paragraf.</p>
+        <div class="ai-card">
+          <div class="ai-title">✨ Enhance Profil dengan AI <span class="ai-badge">gratis · Gemini</span></div>
+          <p class="hint" style="margin-bottom:10px">Gak usah nulis panjang — kasih kata kunci aja, AI yang ngerangkai jadi paragraf profesional.</p>
+          <div class="field" style="margin-bottom:10px">
+            <textarea id="f-kw" rows="3" placeholder="cth: HR, 10 tahun pengalaman, UU Ketenagakerjaan, BPJS, rekrutmen massal, change management, retensi karyawan"></textarea>
+          </div>
+          <button class="btn primary" id="btn-ai" style="font-size:13px">✨ Tulis Profil</button>
+          <span class="ai-status" id="ai-status"></span>
+        </div>
+        <div class="field">
+          <label>Ringkasan Profil</label>
+          <textarea id="f-summary" rows="6" placeholder="cth: Vice president, human resources with 10 years of experience in developing and implementing change management and strategy plans.…"></textarea>
+        </div>
+      </section>
+
+      <!-- STEP 3: PENGALAMAN KERJA -->
+      <section class="panel" data-step="2">
+        <h2>Pengalaman Kerja</h2>
+        <p class="hint">Urutkan dari yang terbaru. Tiap entri: jabatan, perusahaan, industri & ukuran, periode, dan 3–5 pencapaian.</p>
+        <div class="list-editor" id="exp-list"></div>
+        <button class="btn" id="btn-add-exp" style="margin-top:12px">+ Tambah Pengalaman</button>
+      </section>
+
+      <!-- STEP 4: PENDIDIKAN -->
+      <section class="panel" data-step="3">
+        <h2>Pendidikan</h2>
+        <p class="hint">Institusi, jurusan, dan tahun lulus.</p>
+        <div class="list-editor" id="edu-list"></div>
+        <button class="btn" id="btn-add-edu" style="margin-top:12px">+ Tambah Pendidikan</button>
+      </section>
+
+      <!-- STEP 5: SERTIFIKAT -->
+      <section class="panel" data-step="4">
+        <h2>Sertifikat</h2>
+        <p class="hint">Nama sertifikat / pelatihan dan tahun perolehannya.</p>
+        <div class="list-editor" id="cert-list"></div>
+        <button class="btn" id="btn-add-cert" style="margin-top:12px">+ Tambah Sertifikat</button>
+      </section>
+
+      <!-- STEP 6: KEAHLIAN -->
+      <section class="panel" data-step="5">
+        <h2>Keahlian</h2>
+        <p class="hint">Tulis skill, opsional dengan level — tampil seperti "ADP Workforce Now (Advanced)".</p>
+        <div class="list-editor" id="skill-list"></div>
+        <button class="btn" id="btn-add-skill" style="margin-top:12px">+ Tambah Keahlian</button>
+      </section>
+
+      <!-- STEP 7: PREVIEW & EKSPOR -->
+      <section class="panel" data-step="6">
+        <h2>Selesai 🎉</h2>
+        <p class="hint">Sebelum ekspor: pencet tombol di bawah untuk otomatis merapikan kapital & memeriksa grammar semua bagian (1x panggilan AI gratis).</p>
+        <div style="display:flex; gap:10px; flex-wrap:wrap">
+          <button class="btn" id="btn-finalcheck" style="font-size:14px; padding:10px 18px; background:var(--accent-soft); border-color:var(--accent); color:var(--accent-dark)">✨ Rapikan Kapital & Grammar</button>
+          <button class="btn primary" id="btn-print" style="font-size:14px; padding:10px 18px">🖨 Cetak / Simpan PDF</button>
+          <button class="btn" id="btn-docx" style="font-size:14px; padding:10px 18px">📄 Download .docx</button>
+          <button class="btn" id="btn-restart" style="font-size:14px; padding:10px 18px">↺ Buat CV Baru</button>
+        </div>
+        <div style="margin-top:14px; font-size:12px; color:var(--muted)">
+          Tips: di dialog cetak pilih <b>Destination → Save as PDF</b>, ukuran <b>A4</b>, margin <b>Default</b>, dan centang <b>Background graphics</b> kalau foto tidak ikut.
+        </div>
+      </section>
+
+      <div class="nav-bar">
+        <button class="btn" id="btn-back">← Back</button>
+        <span class="step-count" id="step-count"></span>
+        <div class="nav-right">
+          <button class="btn primary" id="btn-next">Next →</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ RIGHT: LIVE PREVIEW ============ -->
+  <div class="preview-wrap">
+    <div class="card preview-card">
+      <div class="pc-head">
+        <h3>Preview CV</h3>
+        <span class="badge">● Live</span>
+      </div>
+      <div class="cv-scroll" id="cv-scroll"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ================= State ================= */
+const LS_KEY = "cvgen_data_v1";
+const SECTIONS = {
+  en: { profile: "PROFIL", exp: "WORKING EXPERIENCE", edu: "EDUCATION", cert: "CERTIFICATE", skill: "SKILL" },
+  id: { profile: "PROFIL", exp: "PENGALAMAN KERJA", edu: "PENDIDIKAN", cert: "SERTIFIKAT", skill: "KEAHLIAN" }
+};
+const LEVELS = ["", "Advanced", "Experienced", "Expert", "Intermediate", "Beginner"];
+
+const SAMPLE = {
+  name: "Kelas Karirku", address: "Jakarta", phone: "081314763621", email: "Kelaskarirku@gmail.com",
+  web: "", photo: "", lang: "en",
+  summary: "Vice president, human resources with 10 years of experience in developing and implementing change management and strategy plans. Expert with employment laws like UU Ketenagakerjaan, Cipta Kerja, and BPJS. Seasoned in recruiting and developing key players in companies of all sizes. Key achievement: developed KK's standardized disciplinary procedures and tracking system that insulated the company from a Rp.31M legal suit and ensured consistency in practices across 15 departments.",
+  experiences: [
+    { position: "Vice President, Human Resources", company: "PT KelasKarirku, DKI Jakarta", industry: "Mineral & Coal Mining", size: "10+ employees", start: "7/2022", end: "Present",
+      bullets: "Developed 28 strategies that facilitated the transition of KK's policies and procedures, resulting in the retention of over 1.2K talented employees.\nRedesigned 9 HR practices and procedures and created an operating mechanism that encouraged regulatory compliance; resulting in zero HR-related regulatory findings for 4 years.\nDeveloped KK's standardized disciplinary procedures and tracking system that insulated the company from a Rp.31M legal suit and ensured consistency in practices across 15 departments.\nPrevented potential Rp.980K claims by providing counsel to 19 mid/executive management staff on high-profile investigations, interventions, and termination decisions." },
+    { position: "Director of Human Resources", company: "CV Review, Surabaya", industry: "Creative Construction, Oil & Gas", size: "100+ employees", start: "2/2024", end: "4/2022",
+      bullets: "Bargained and introduced new benefit programs with union contract negotiations involving 4K employees, leading to a Rp. 100M annual cost savings.\nExecuted a no-nonsense recruitment plan that increased headcount by 290 people, resulting in a 75% hiring rate within 7 weeks of joining the company.\nConverted the small independent HR department of KelasKarirku into a state-of-the-art, customer-focused quality service unit with over 201 employees." },
+    { position: "Human Resources Manager", company: "PT. KelasKarirku Company, Bali", industry: "Coal Mining", size: "500+ employees", start: "3/2017", end: "12/2019",
+      bullets: "Cooperated with the leadership of KKC to create a new employee recognition program; raised retention and cut turnover by 88%.\nReceived a higher score of 9.2 out of 10 from applicants sequel to 7 months of diligent work in candidate management, screening, reference checking, candidate communication, and candidate follow-up.\nPlanned, founded, and implemented a 2K employee satisfaction survey with a 90% response rate." }
+  ],
+  educations: [{ institution: "KelasKarirku University, Padang", major: "Major Psychology", year: "2011" }],
+  certificates: [{ name: "Kelaskarirku : HR Comptency", year: "2023" }, { name: "KelasKarirku : Hubungan Industrial", year: "2023" }],
+  skills: [
+    { name: "ADP Workforce Now", level: "Advanced" },
+    { name: "Workforce HR", level: "Experienced" },
+    { name: "SAP ERP Human Capital Management", level: "" },
+    { name: "HRIS", level: "" },
+    { name: "Leadership", level: "" },
+    { name: "Problem Solving", level: "" }
+  ]
+};
+
+function emptyData() {
+  return { name: "", address: "", phone: "", email: "", web: "", photo: "", lang: "en",
+           summary: "", experiences: [], educations: [], certificates: [], skills: [] };
+}
+
+let data = load();
+let step = 0;
+const STEPS = [
+  { label: "Data Diri" }, { label: "Profil" }, { label: "Pengalaman" },
+  { label: "Pendidikan" }, { label: "Sertifikat" }, { label: "Keahlian" }, { label: "Selesai" }
+];
+
+function load() {
+  try {
+    const raw = localStorage.getItem(LS_KEY);
+    if (!raw) return emptyData();
+    const d = JSON.parse(raw);
+    return Object.assign(emptyData(), d);
+  } catch (e) { return emptyData(); }
+}
+function save() { try { localStorage.setItem(LS_KEY, JSON.stringify(data)); } catch (e) {} }
+
+/* ================= Helpers ================= */
+const $ = (id) => document.getElementById(id);
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+}
+function debounce(fn, ms) { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; }
+
+/* ================= Rendering ================= */
+function renderStepper() {
+  $("stepper").innerHTML = STEPS.map((s, i) => {
+    const cls = i === step ? "active" : (i < step ? "done" : "");
+    return `<div class="step-item ${cls}">
+      <div class="bubble">${i < step ? "✓" : i + 1}</div>
+      <div class="s-label">${s.label}</div>
+      <div class="connector"></div>
+    </div>`;
+  }).join("");
+  $("step-count").textContent = `Langkah ${step + 1} dari ${STEPS.length}`;
+}
+
+function renderStaticFields() {
+  $("f-name").value = data.name; $("f-address").value = data.address;
+  $("f-phone").value = data.phone; $("f-email").value = data.email;
+  $("f-web").value = data.web; $("f-lang").value = data.lang;
+  $("f-summary").value = data.summary;
+  renderPhotoPreview();
+}
+
+function renderPhotoPreview() {
+  const p = $("photo-preview");
+  p.innerHTML = data.photo
+    ? `<img src="${data.photo}" alt="Foto">`
+    : "<span>Belum ada foto</span>";
+}
+
+function renderList(containerId, items, itemHtml, onInput, onAction) {
+  const c = $(containerId);
+  c.innerHTML = items.map((it, i) => itemHtml(it, i)).join("");
+  c.oninput = (e) => {
+    const el = e.target; const idx = +el.dataset.idx;
+    if (el.dataset.field) { items[idx][el.dataset.field] = el.value; save(); renderCV(); }
+    if (onInput) onInput(e, idx);
+  };
+  c.onclick = (e) => {
+    const btn = e.target.closest("[data-action]");
+    if (!btn) return;
+    const idx = +btn.dataset.idx;
+    if (onAction) onAction(btn.dataset.action, idx, btn);
+  };
+}
+
+/* --- Experience editor --- */
+function renderExp() {
+  const itemHtml = (x, i) => `
+    <div class="entry">
+      <div class="entry-head">
+        <span class="entry-title">${esc(x.company || x.position || `Pengalaman ${i + 1}`)}</span>
+        <div class="entry-tools">
+          <button class="btn small" data-action="up" data-idx="${i}" ${i === 0 ? "disabled" : ""} title="Naik">↑</button>
+          <button class="btn small" data-action="down" data-idx="${i}" ${i === data.experiences.length - 1 ? "disabled" : ""} title="Turun">↓</button>
+          <button class="btn small ghost-danger" data-action="del" data-idx="${i}" title="Hapus">✕</button>
+        </div>
+      </div>
+      <div class="field"><label>Jabatan <span class="req">*</span></label>
+        <input type="text" data-field="position" data-idx="${i}" value="${esc(x.position)}" placeholder="cth: Vice President, Human Resources"></div>
+      <div class="field"><label>Perusahaan <span class="req">*</span></label>
+        <input type="text" data-field="company" data-idx="${i}" value="${esc(x.company)}" placeholder="cth: PT KelasKarirku, DKI Jakarta"></div>
+      <div class="row2">
+        <div class="field"><label>Industri</label>
+          <input type="text" data-field="industry" data-idx="${i}" value="${esc(x.industry)}" placeholder="cth: Mineral & Coal Mining"></div>
+        <div class="field"><label>Ukuran Perusahaan</label>
+          <input type="text" data-field="size" data-idx="${i}" value="${esc(x.size)}" placeholder="cth: 10+ employees"></div>
+      </div>
+      <div class="row2">
+        <div class="field"><label>Mulai</label>
+          <input type="text" data-field="start" data-idx="${i}" value="${esc(x.start)}" placeholder="cth: 7/2022"></div>
+        <div class="field"><label>Sampai</label>
+          <input type="text" data-field="end" data-idx="${i}" value="${esc(x.end)}" placeholder="cth: Present / 12/2019"></div>
+      </div>
+      <div class="field"><label>Pencapaian / Tanggung Jawab <span class="sub">(satu per baris)</span></label>
+        <textarea data-field="bullets" data-idx="${i}" rows="4" placeholder="cth: Developed 28 strategies…&#10;Redesigned 9 HR practices…">${esc(x.bullets)}</textarea></div>
+    </div>`;
+  renderList("exp-list", data.experiences, itemHtml, null, handleExpAction);
+}
+function handleExpAction(action, idx) {
+  if (action === "del") data.experiences.splice(idx, 1);
+  if (action === "up" && idx > 0) [data.experiences[idx-1], data.experiences[idx]] = [data.experiences[idx], data.experiences[idx-1]];
+  if (action === "down" && idx < data.experiences.length - 1) [data.experiences[idx+1], data.experiences[idx]] = [data.experiences[idx], data.experiences[idx+1]];
+  save(); renderExp(); renderCV();
+}
+
+/* --- Education editor --- */
+function renderEdu() {
+  const itemHtml = (x, i) => `
+    <div class="entry">
+      <div class="entry-head">
+        <span class="entry-title">${esc(x.institution || `Pendidikan ${i + 1}`)}</span>
+        <div class="entry-tools">
+          <button class="btn small" data-action="up" data-idx="${i}" ${i === 0 ? "disabled" : ""} title="Naik">↑</button>
+          <button class="btn small" data-action="down" data-idx="${i}" ${i === data.educations.length - 1 ? "disabled" : ""} title="Turun">↓</button>
+          <button class="btn small ghost-danger" data-action="del" data-idx="${i}" title="Hapus">✕</button>
+        </div>
+      </div>
+      <div class="field"><label>Institusi</label>
+        <input type="text" data-field="institution" data-idx="${i}" value="${esc(x.institution)}" placeholder="cth: KelasKarirku University, Padang"></div>
+      <div class="row2">
+        <div class="field"><label>Jurusan</label>
+          <input type="text" data-field="major" data-idx="${i}" value="${esc(x.major)}" placeholder="cth: Major Psychology"></div>
+        <div class="field"><label>Tahun</label>
+          <input type="text" data-field="year" data-idx="${i}" value="${esc(x.year)}" placeholder="cth: 2011"></div>
+      </div>
+    </div>`;
+  renderList("edu-list", data.educations, itemHtml, null, handleGenericAction("educations"));
+}
+
+/* --- Certificate editor --- */
+function renderCert() {
+  const itemHtml = (x, i) => `
+    <div class="entry">
+      <div class="entry-head">
+        <span class="entry-title">${esc(x.name || `Sertifikat ${i + 1}`)}</span>
+        <div class="entry-tools">
+          <button class="btn small" data-action="up" data-idx="${i}" ${i === 0 ? "disabled" : ""} title="Naik">↑</button>
+          <button class="btn small" data-action="down" data-idx="${i}" ${i === data.certificates.length - 1 ? "disabled" : ""} title="Turun">↓</button>
+          <button class="btn small ghost-danger" data-action="del" data-idx="${i}" title="Hapus">✕</button>
+        </div>
+      </div>
+      <div class="row2">
+        <div class="field"><label>Nama Sertifikat / Pelatihan</label>
+          <input type="text" data-field="name" data-idx="${i}" value="${esc(x.name)}" placeholder="cth: Kelaskarirku : HR Comptency"></div>
+        <div class="field"><label>Tahun</label>
+          <input type="text" data-field="year" data-idx="${i}" value="${esc(x.year)}" placeholder="cth: 2023"></div>
+      </div>
+    </div>`;
+  renderList("cert-list", data.certificates, itemHtml, null, handleGenericAction("certificates"));
+}
+
+/* --- Skill editor --- */
+function renderSkill() {
+  const itemHtml = (x, i) => `
+    <div class="entry">
+      <div class="entry-head">
+        <span class="entry-title">${esc(x.name || `Keahlian ${i + 1}`)}</span>
+        <div class="entry-tools">
+          <button class="btn small" data-action="up" data-idx="${i}" ${i === 0 ? "disabled" : ""} title="Naik">↑</button>
+          <button class="btn small" data-action="down" data-idx="${i}" ${i === data.skills.length - 1 ? "disabled" : ""} title="Turun">↓</button>
+          <button class="btn small ghost-danger" data-action="del" data-idx="${i}" title="Hapus">✕</button>
+        </div>
+      </div>
+      <div class="row2">
+        <div class="field"><label>Nama Keahlian</label>
+          <input type="text" data-field="name" data-idx="${i}" value="${esc(x.name)}" placeholder="cth: SAP ERP Human Capital Management"></div>
+        <div class="field"><label>Level <span class="sub">(opsional)</span></label>
+          <select data-field="level" data-idx="${i}">
+            <option value="">— Tanpa level —</option>
+            ${LEVELS.filter(l => l).map(l => `<option value="${l}" ${x.level === l ? "selected" : ""}>${l}</option>`).join("")}
+          </select>
+        </div>
+      </div>
+    </div>`;
+  renderList("skill-list", data.skills, itemHtml, null, handleGenericAction("skills"));
+}
+
+function handleGenericAction(key) {
+  return (action, idx) => {
+    const arr = data[key];
+    if (action === "del") arr.splice(idx, 1);
+    if (action === "up" && idx > 0) [arr[idx-1], arr[idx]] = [arr[idx], arr[idx-1]];
+    if (action === "down" && idx < arr.length - 1) [arr[idx+1], arr[idx]] = [arr[idx], arr[idx+1]];
+    save();
+    if (key === "educations") renderEdu(); else if (key === "certificates") renderCert(); else renderSkill();
+    renderCV();
+  };
+}
+
+/* ================= CV render ================= */
+function renderCV() {
+  const S = SECTIONS[data.lang] || SECTIONS.en;
+  let h = `<div class="cv-header">`;
+  h += data.photo
+    ? `<img class="cv-photo" src="${data.photo}" alt="Foto">`
+    : `<div class="cv-photo placeholder">Foto</div>`;
+  h += `<div class="cv-id">
+      <div class="cv-name">${esc(data.name) || "Nama Lengkap"}</div>
+      <div class="cv-contact">
+        ${data.address ? `<div><b>Address</b> : ${esc(data.address)}</div>` : ""}
+        ${data.phone ? `<div><b>Phone/HP</b> : ${esc(data.phone)}</div>` : ""}
+        ${data.email ? `<div><b>Email</b> : ${esc(data.email)}</div>` : ""}
+        ${data.web ? `<div><b>Web</b> : ${esc(data.web)}</div>` : ""}
+      </div>
+    </div></div>`;
+
+  if (data.summary.trim()) {
+    h += `<div class="cv-section"><h4>${S.profile}</h4><p class="cv-summary">${esc(data.summary)}</p></div>`;
+  }
+  if (data.experiences.length) {
+    h += `<div class="cv-section"><h4>${S.exp}</h4>`;
+    data.experiences.forEach(x => {
+      h += `<div class="exp">
+        <div class="exp-company">${esc(x.company)}</div>
+        ${(x.industry || x.size) ? `<div class="exp-industry">${esc(x.industry)}${x.industry && x.size ? " with " : ""}${esc(x.size)}</div>` : ""}
+        <div class="exp-role"><span class="pos">${esc(x.position)}</span><span class="dates">${esc(x.start)}${x.start && x.end ? " – " : ""}${esc(x.end)}</span></div>
+        <ul>${String(x.bullets || "").split("\n").filter(b => b.trim()).map(b => `<li>${esc(b.trim())}</li>`).join("")}</ul>
+      </div>`;
+    });
+    h += `</div>`;
+  }
+  if (data.educations.length) {
+    h += `<div class="cv-section"><h4>${S.edu}</h4>`;
+    data.educations.forEach(x => {
+      h += `<div class="edu-line"><span class="where">${esc(x.institution)}</span><span class="detail">${esc(x.major)}${x.major && x.year ? ", " : ""}${esc(x.year)}</span></div>`;
+    });
+    h += `</div>`;
+  }
+  if (data.certificates.length) {
+    h += `<div class="cv-section"><h4>${S.cert}</h4>`;
+    data.certificates.forEach(x => {
+      h += `<div class="cert-line"><span class="where">${esc(x.name)}</span><span class="detail">${esc(x.year)}</span></div>`;
+    });
+    h += `</div>`;
+  }
+  if (data.skills.length) {
+    h += `<div class="cv-section"><h4>${S.skill}</h4><ul class="skills">`;
+    data.skills.forEach(x => {
+      h += `<li>${esc(x.name)}${x.level ? ` <span class="lvl">(${esc(x.level)})</span>` : ""}</li>`;
+    });
+    h += `</ul></div>`;
+  }
+  $("cv-scroll").innerHTML = `<div id="cv">${h}</div>`;
+}
+
+/* ================= Navigation ================= */
+function validateStep(s) {
+  if (s === 0) {
+    let ok = true;
+    const nm = $("f-name").value.trim(), ph = $("f-phone").value.trim();
+    $("err-name").classList.toggle("show", !nm);
+    $("err-phone").classList.toggle("show", !ph);
+    if (!nm || !ph) ok = false;
+    return ok;
+  }
+  return true;
+}
+function goTo(s) {
+  step = Math.max(0, Math.min(STEPS.length - 1, s));
+  document.querySelectorAll(".panel").forEach(p => p.classList.toggle("active", +p.dataset.step === step));
+  renderStepper();
+  $("btn-back").disabled = step === 0;
+  $("btn-next").style.display = step === STEPS.length - 1 ? "none" : "";
+  $("btn-print").style.display = step === STEPS.length - 1 ? "" : "none";
+  $("btn-restart").style.display = step === STEPS.length - 1 ? "" : "none";
+  window.scrollTo({ top: 0, behavior: "smooth" });
+  if (step === STEPS.length - 1 && AUTO_GRAM) setTimeout(() => finalCheck(false), 300);
+}
+function next() {
+  if (!validateStep(step)) return;
+  goTo(step + 1);
+}
+function back() { goTo(step - 1); }
+
+/* ================= Final auto-check: text-case + grammar (runs at the last step) ================= */
+let AUTO_GRAM = localStorage.getItem("cvgen_autog") !== "0";
+let finalSig = "";    // content signature of the last grammar pass
+let finalRan = false; // a grammar pass already completed for the current content
+
+function toast(msg, kind, ms) {
+  let t = document.getElementById("toast");
+  if (!t) { t = document.createElement("div"); t.id = "toast"; document.body.appendChild(t); }
+  t.textContent = msg;
+  t.className = "toast show" + (kind ? " " + kind : "");
+  clearTimeout(t._h);
+  if (ms !== 0) t._h = setTimeout(() => t.classList.remove("show"), ms || 4200);
+}
+
+function smartCap(w) {
+  if (/^[a-z]/.test(w) && !/[A-Z]/.test(w.slice(1))) return w.charAt(0).toUpperCase() + w.slice(1);
+  return w;
+}
+function normWS(s) {
+  return String(s)
+    .replace(/[ \t]+/g, " ")
+    .replace(/\s+([,.;:!?])/g, "$1")
+    .replace(/([,;:!?])(?=[A-Za-z0-9])/g, "$1 ")
+    .replace(/\(\s+/g, "(").replace(/\s+\)/g, ")")
+    .trim();
+}
+const SMALL_WORDS = new Set(["a","an","the","and","or","but","nor","for","of","in","on","at","to","from","with","by","dan","atau","yang","di","ke","dari","untuk","dengan","pada","sebagai","serta"]);
+function isAcronym(w) { return /^[A-Z0-9][A-Z0-9&.\-]{1,}$/.test(w); }
+function titleCase(s) {
+  s = String(s || "").trim();
+  if (!s) return s;
+  return s.split(/\s+/).map((w, i) => {
+    if (i > 0 && SMALL_WORDS.has(w.toLowerCase())) return w.toLowerCase();
+    if (isAcronym(w) || /\d/.test(w)) return w;
+    return smartCap(w);
+  }).join(" ");
+}
+function sentenceCase(s) {
+  s = normWS(String(s || ""));
+  s = s.replace(/(^|[.!?]\s+)([a-z])/g, (m, p, c) => p + c.toUpperCase());
+  if (data.lang === "en") s = s.replace(/\bi\b/g, "I");
+  return s;
+}
+function setNameWords(s) {
+  return String(s || "").trim().split(/\s+/).map(smartCap).join(" ");
+}
+
+/* Fix text case / spacing of one stage's fields. Returns # of changes. */
+function fixCaseCurrentStep(stepIdx) {
+  let changed = 0;
+  const set = (obj, key, val) => { if (obj[key] !== val) { obj[key] = val; changed++; } };
+  switch (stepIdx) {
+    case 0: {
+      const nn = setNameWords(data.name);
+      if (nn !== data.name) { data.name = nn; changed++; }
+      const aa = normWS(data.address);
+      if (aa !== data.address) { data.address = aa; changed++; }
+      renderStaticFields();
+      break;
+    }
+    case 1: {
+      if (data.summary.trim()) {
+        const s = sentenceCase(data.summary.replace(/\s*\n\s*/g, " "));
+        if (s !== data.summary) { data.summary = s; changed++; }
+        $("f-summary").value = data.summary;
+      }
+      break;
+    }
+    case 2:
+      data.experiences.forEach(x => {
+        set(x, "position", titleCase(x.position));
+        set(x, "company", titleCase(x.company));
+        set(x, "industry", titleCase(x.industry));
+        const b = String(x.bullets || "").split("\n").map(l => l.trim() ? sentenceCase(l) : "").join("\n");
+        if (b !== x.bullets) { x.bullets = b; changed++; }
+      });
+      renderExp();
+      break;
+    case 3:
+      data.educations.forEach(x => { set(x, "institution", titleCase(x.institution)); set(x, "major", titleCase(x.major)); });
+      renderEdu();
+      break;
+    case 4:
+      data.certificates.forEach(x => { set(x, "name", titleCase(x.name)); });
+      renderCert();
+      break;
+    case 5:
+      data.skills.forEach(x => { set(x, "name", titleCase(x.name)); });
+      renderSkill();
+      break;
+  }
+  if (changed) { save(); renderCV(); }
+  return changed;
+}
+
+/* Fix text case/spacing across ALL sections in one sweep. Returns # of changes. */
+function fixCaseAll() {
+  let total = 0;
+  for (let i = 0; i < 6; i++) total += fixCaseCurrentStep(i);
+  return total;
+}
+
+/* ONE grammar API call covering summary + all experience prose. */
+async function finalGrammar() {
+  const fields = {};
+  if (data.summary.trim().length >= 10) fields.summary = data.summary;
+  data.experiences.forEach((x, i) => {
+    if ((x.position || "").trim().length >= 3) fields["exp" + i + ".position"] = x.position;
+    if ((x.industry || "").trim().length >= 3) fields["exp" + i + ".industry"] = x.industry;
+    if ((x.bullets || "").trim().length >= 10) fields["exp" + i + ".bullets"] = x.bullets;
+  });
+  const keys = Object.keys(fields);
+  if (!keys.length) return 0;
+  const sig = JSON.stringify(fields);
+  if (finalRan && finalSig === sig) return -2; // already checked this exact content — silent
+  finalSig = sig;
+  toast("✨ Cek grammar…", "", 0);
+  try {
+    const r = await fetch("/api/grammar", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ lang: data.lang, fields })
+    });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || ("HTTP " + r.status));
+    const fx = d.fields || {};
+    let n = 0;
+    for (const [k, v] of Object.entries(fx)) {
+      if (k === "summary") data.summary = v;
+      else {
+        const m = k.match(/^exp(\d+)\.(.+)$/);
+        if (m) { const e = data.experiences[+m[1]]; if (e && m[2] in e) e[m[2]] = v; }
+      }
+      n++;
+    }
+    finalRan = true;
+    if (n) {
+      save();
+      renderStaticFields();
+      renderExp();
+      renderCV();
+    }
+    return n;
+  } catch (e) {
+    toast("⚠️ Cek grammar gagal: " + e.message, "err");
+    return -1;
+  }
+}
+
+/* End-of-CV check: case fix (free) then ONE grammar call (AI). */
+async function finalCheck(force) {
+  const fixed = fixCaseAll();
+  const n = await finalGrammar();
+  if (n === -2) return;                       // already done for this content
+  if (n === -1) { if (fixed) toast("✏️ Kapital dirapikan (" + fixed + "). Grammar gagal dicek.", ""); return; }
+  if (n > 0) toast("✅ Kapital & grammar beres — " + n + " bagian diperbaiki. Cek via Back, lalu ekspor.", "ok");
+  else if (fixed > 0) toast("✏️ Kapital & spasi dirapikan (" + fixed + "). Grammar oke.", "ok");
+  else toast("✅ Semua rapi — gak ada yang perlu diperbaiki.", "ok");
+}
+
+/* ================= Events ================= */
+function bindStatic() {
+  const map = { "f-name": "name", "f-address": "address", "f-phone": "phone", "f-email": "email", "f-web": "web", "f-lang": "lang", "f-summary": "summary" };
+  Object.keys(map).forEach(id => {
+    $(id).addEventListener("input", debounce(() => {
+      data[map[id]] = $(id).value;
+      save(); renderCV();
+      if (id === "f-lang") { /* select fires input in modern browsers */ }
+    }, 150));
+  });
+  $("f-lang").addEventListener("change", () => { data.lang = $("f-lang").value; save(); renderCV(); });
+
+  $("btn-ai").addEventListener("click", async () => {
+    const kw = $("f-kw").value.trim();
+    const st = $("ai-status");
+    if (!kw) { st.textContent = "Isi kata kuncinya dulu ya."; st.className = "ai-status err"; return; }
+    const btn = $("btn-ai");
+    btn.disabled = true;
+    st.textContent = "Menulis profil… (±10-20 detik)";
+    st.className = "ai-status load";
+    try {
+      const r = await fetch("/api/enhance", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ keywords: kw, lang: data.lang, name: data.name })
+      });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error || ("HTTP " + r.status));
+      const ta = $("f-summary");
+      ta.value = d.text;
+      data.summary = d.text;
+      save(); renderCV();
+      st.textContent = "✅ Profil jadi — cek & edit kalau perlu.";
+      st.className = "ai-status ok";
+    } catch (e) {
+      st.textContent = "❌ Gagal: " + e.message;
+      st.className = "ai-status err";
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  $("btn-photo").addEventListener("click", () => $("photo-file").click());
+  $("photo-file").addEventListener("change", (e) => {
+    const f = e.target.files[0];
+    if (!f) return;
+    const img = new Image();
+    img.onload = () => {
+      const max = 400;
+      let { width: w, height: hh } = img;
+      if (w > max) { hh = Math.round(hh * max / w); w = max; }
+      const cv = document.createElement("canvas");
+      cv.width = w; cv.height = hh;
+      cv.getContext("2d").drawImage(img, 0, 0, w, hh);
+      data.photo = cv.toDataURL("image/jpeg", 0.85);
+      save(); renderPhotoPreview(); renderCV();
+    };
+    img.src = URL.createObjectURL(f);
+  });
+  $("btn-photo-del").addEventListener("click", () => { data.photo = ""; save(); renderPhotoPreview(); renderCV(); });
+
+  $("btn-add-exp").addEventListener("click", () => {
+    data.experiences.push({ position: "", company: "", industry: "", size: "", start: "", end: "", bullets: "" });
+    save(); renderExp(); renderCV(); goTo(2);
+  });
+  $("btn-add-edu").addEventListener("click", () => {
+    data.educations.push({ institution: "", major: "", year: "" });
+    save(); renderEdu(); renderCV(); goTo(3);
+  });
+  $("btn-add-cert").addEventListener("click", () => {
+    data.certificates.push({ name: "", year: "" });
+    save(); renderCert(); renderCV(); goTo(4);
+  });
+  $("btn-add-skill").addEventListener("click", () => {
+    data.skills.push({ name: "", level: "" });
+    save(); renderSkill(); renderCV(); goTo(5);
+  });
+
+  $("btn-back").addEventListener("click", back);
+  $("btn-next").addEventListener("click", next);
+
+  $("btn-print").addEventListener("click", () => window.print());
+
+  $("btn-finalcheck").addEventListener("click", () => finalCheck(true));
+
+  $("btn-docx").addEventListener("click", async () => {
+    const btn = $("btn-docx");
+    btn.disabled = true;
+    toast("Membuat file .docx…", "", 0);
+    try {
+      const r = await fetch("/api/export-docx", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data)
+      });
+      if (!r.ok) {
+        let m = "HTTP " + r.status;
+        try { m = (await r.json()).error || m; } catch (e) {}
+        throw new Error(m);
+      }
+      const blob = await r.blob();
+      const nm = String(data.name || "CV").replace(/[^A-Za-z0-9]+/g, "_").replace(/^_+|_+$/g, "") || "CV";
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "CV_" + nm + ".docx";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      toast("📄 CV_" + nm + ".docx terdownload — edit di Word / Google Docs.", "ok");
+    } catch (e) {
+      toast("❌ Gagal download: " + e.message, "err");
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  const autogram = $("f-autogram");
+  autogram.checked = AUTO_GRAM;
+  autogram.addEventListener("change", () => {
+    AUTO_GRAM = autogram.checked;
+    localStorage.setItem("cvgen_autog", AUTO_GRAM ? "1" : "0");
+    toast(AUTO_GRAM ? "✨ Auto-cek kapital & grammar AKTIF." : "Auto-cek grammar dimatikan (kapital tetap dirapikan).", "");
+  });
+
+  $("btn-restart").addEventListener("click", () => {
+    if (confirm("Kosongkan semua data dan mulai dari awal?")) {
+      data = emptyData(); save(); init(); goTo(0);
+    }
+  });
+
+  $("btn-reset").addEventListener("click", () => {
+    if (confirm("Hapus semua data CV (termasuk foto)?")) {
+      data = emptyData(); save(); init(); goTo(0);
+    }
+  });
+
+  $("btn-sample").addEventListener("click", () => {
+    data = JSON.parse(JSON.stringify(SAMPLE)); save(); init(); goTo(0);
+  });
+
+  $("btn-export").addEventListener("click", () => {
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "cv-data.json";
+    a.click();
+    URL.revokeObjectURL(a.href);
+  });
+
+  $("btn-import").addEventListener("click", () => $("import-file").click());
+  $("import-file").addEventListener("change", (e) => {
+    const f = e.target.files[0];
+    if (!f) return;
+    const r = new FileReader();
+    r.onload = () => {
+      try {
+        const d = JSON.parse(r.result);
+        data = Object.assign(emptyData(), d);
+        save(); init(); goTo(0);
+      } catch (err) { alert("File JSON tidak valid: " + err.message); }
+    };
+    r.readAsText(f);
+    e.target.value = "";
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.target.matches("input,textarea,select")) return;
+    if (e.key === "ArrowRight") next();
+    if (e.key === "ArrowLeft") back();
+  });
+}
+
+/* ================= Init ================= */
+function init() {
+  const wantSample = new URLSearchParams(location.search).has("sample");
+  if (wantSample && !data.name) { data = JSON.parse(JSON.stringify(SAMPLE)); save(); }
+  const st = parseInt(new URLSearchParams(location.search).get("step") || "0", 10);
+  if (!isNaN(st) && st >= 0 && st < STEPS.length) step = st;
+  renderStaticFields();
+  renderExp(); renderEdu(); renderCert(); renderSkill();
+  renderCV();
+  goTo(step);
+}
+bindStatic();
+init();
+</script>
+</body>
+</html>

@@ -1,0 +1,3 @@
+# files that should NOT be uploaded/served by Vercel (local dev only)
+server.py
+.gitignore
